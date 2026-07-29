@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="ja" id="html-root">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title id="page-title">試管パズル</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, "Segoe UI", system-ui, sans-serif;
+      background: #1a1a2e;
+      color: #eee;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ========== SCREENS ========== */
+    .screen {
+      display: none;
+      width: 100%;
+      max-width: 600px;
+      padding: 24px 16px;
+    }
+    .screen.active { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+
+    /* ========== LEVEL SELECT ========== */
+    #screen-level-select h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #a8d8ea;
+      text-align: center;
+    }
+    #screen-level-select .subtitle {
+      font-size: 0.9rem;
+      color: #8899aa;
+      text-align: center;
+    }
+    .section-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #a8d8ea;
+      align-self: flex-start;
+      margin-top: 8px;
+    }
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      width: 100%;
+    }
+    .btn {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.1s;
+    }
+    .btn:active { transform: scale(0.96); opacity: 0.85; }
+
+    .btn-easy   { background: #27ae60; color: #fff; }
+    .btn-medium { background: #e67e22; color: #fff; }
+    .btn-hard   { background: #c0392b; color: #fff; }
+    .btn-random { background: #2980b9; color: #fff; }
+    .btn-secondary { background: #555; color: #eee; }
+    .btn-primary   { background: #a8d8ea; color: #1a1a2e; }
+
+    .divider {
+      width: 100%;
+      border: none;
+      border-top: 1px solid #334;
+    }
+
+    /* ========== LANG SWITCHER ========== */
+    #lang-switcher {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      gap: 4px;
+      z-index: 100;
+    }
+    .btn-lang {
+      padding: 4px 9px;
+      border: 1px solid #445;
+      border-radius: 6px;
+      background: #16213e;
+      color: #8899aa;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .btn-lang:hover  { background: #223; color: #ccd; }
+    .btn-lang.active { background: #a8d8ea; color: #1a1a2e; border-color: #a8d8ea; }
+
+    /* ========== GAME SCREEN ========== */
+    #score-area {
+      display: flex;
+      gap: 24px;
+      align-items: center;
+      background: #16213e;
+      border-radius: 10px;
+      padding: 10px 24px;
+      font-size: 1rem;
+    }
+    #score-area .label { color: #8899aa; font-size: 0.85rem; }
+    #score-area .value { font-size: 1.4rem; font-weight: 700; color: #a8d8ea; }
+    #score-area .difficulty-badge {
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .badge-easy   { background: #27ae60; color: #fff; }
+    .badge-medium { background: #e67e22; color: #fff; }
+    .badge-hard   { background: #c0392b; color: #fff; }
+
+    /* ========== TUBE CONTAINER ========== */
+    #tube-container {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      padding: 40px 8px 8px; /* top padding to accommodate label badges */
+    }
+
+    /* ========== TUBE ========== */
+    .tube {
+      display: flex;
+      flex-direction: column-reverse; /* index 0 = bottom */
+      width: 54px;
+      background: rgba(255,255,255,0.05);
+      border: 2px solid #445;
+      border-top: none;
+      border-radius: 0 0 27px 27px;
+      padding: 0 4px 4px;
+      cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+      position: relative;
+    }
+    .tube::before {
+      content: '';
+      position: absolute;
+      top: -10px;
+      left: -2px;
+      right: -2px;
+      height: 10px;
+      border: 2px solid #445;
+      border-bottom: none;
+      border-radius: 4px 4px 0 0;
+    }
+    .tube.selected {
+      border-color: #a8d8ea;
+      transform: translateY(-10px);
+    }
+    .tube.selected::before { border-color: #a8d8ea; }
+    .tube.complete {
+      border-color: #27ae60;
+    }
+    .tube.complete::before { border-color: #27ae60; }
+
+    /* ========== TUBE CAP (complete) ========== */
+    @keyframes cap-drop {
+      0%   { transform: translateX(-50%) translateY(-18px); opacity: 0; }
+      60%  { transform: translateX(-50%) translateY(3px);  opacity: 1; }
+      80%  { transform: translateX(-50%) translateY(-2px); opacity: 1; }
+      100% { transform: translateX(-50%) translateY(0px);  opacity: 1; }
+    }
+    .tube-cap {
+      position: absolute;
+      top: -22px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 52px;
+      height: 20px;
+      pointer-events: none;
+      animation: cap-drop 0.45s cubic-bezier(0.22,1,0.36,1) both;
+      z-index: 2;
+    }
+    /* when tube is also labeled, cap sits above the label badge */
+    .tube.labeled .tube-cap { top: -24px; }
+
+    /* ========== PROGRESS BAR ========== */
+    #progress-wrap {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    #progress-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      color: #8899aa;
+    }
+    #progress-header span:last-child { color: #a8d8ea; font-weight: 700; }
+    #progress-bar-bg {
+      width: 100%;
+      height: 10px;
+      background: #223;
+      border-radius: 5px;
+      overflow: hidden;
+    }
+    #progress-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #27ae60, #2ecc71);
+      border-radius: 5px;
+      transition: width 0.4s ease;
+    }
+
+    /* ========== LABEL BADGE ========== */
+    .tube-label {
+      position: absolute;
+      top: -32px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.55rem;
+      font-weight: 700;
+      color: rgba(255,255,255,0.9);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      pointer-events: none;
+      box-shadow: 0 0 6px rgba(0,0,0,0.4);
+    }
+    /* Tube border tinted to label color when labeled */
+    .tube.labeled { border-style: dashed; }
+
+    /* ========== CELL ========== */
+    .cell {
+      height: 40px;
+      width: 100%;
+      border-radius: 2px;
+      margin-top: 2px;
+      transition: background-color 0.2s;
+    }
+    .cell.empty { background: transparent; }
+    .cell.hidden-cell {
+      background: #2c3e50;
+      border-radius: 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.1rem;
+      color: #556;
+      font-weight: 700;
+    }
+
+    /* ========== COLORS ========== */
+    /* 8 vivid colors – hue spaced ~45° apart, all high saturation */
+    .cell.red    { background: #e74c3c; }  /* hue   4° */
+    .cell.orange { background: #e67e22; }  /* hue  28° */
+    .cell.yellow { background: #f1c40f; }  /* hue  48° */
+    .cell.green  { background: #2ecc71; }  /* hue 146° */
+    .cell.teal   { background: #1abc9c; }  /* hue 168° */
+    .cell.blue   { background: #3498db; }  /* hue 204° */
+    .cell.purple { background: #9b59b6; }  /* hue 283° */
+    .cell.pink   { background: #fd79a8; }  /* hue 337° */
+
+    /* ========== GAME BUTTONS ========== */
+    #game-buttons {
+      display: flex;
+      gap: 12px;
+    }
+
+    /* ========== CLEAR SCREEN ========== */
+    #screen-clear {
+      text-align: center;
+      gap: 16px;
+    }
+    #screen-clear h2 {
+      font-size: 2.2rem;
+      color: #f1c40f;
+    }
+    #screen-clear .clear-msg {
+      font-size: 1rem;
+      color: #8899aa;
+    }
+    #clear-score {
+      font-size: 3rem;
+      font-weight: 700;
+      color: #a8d8ea;
+    }
+    #clear-score .unit { font-size: 1.2rem; color: #8899aa; margin-left: 4px; }
+
+    /* ========== DEADLOCK TOAST ========== */
+    #deadlock-toast {
+      display: none;
+      position: fixed;
+      bottom: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #c0392b;
+      color: #fff;
+      padding: 12px 22px;
+      border-radius: 10px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      z-index: 100;
+      text-align: center;
+      max-width: 320px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+      pointer-events: none;
+    }
+    #deadlock-toast.show {
+      display: block;
+      animation: toast-in 0.25s ease;
+    }
+    @keyframes toast-in {
+      from { opacity: 0; transform: translateX(-50%) translateY(12px); }
+      to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+    }
+
+    /* ========== RESPONSIVE ========== */
+    @media (max-width: 400px) {
+      .tube { width: 46px; }
+      .cell { height: 34px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ===== LANGUAGE SWITCHER (always visible) ===== -->
+<div id="lang-switcher">
+  <button class="btn-lang" data-lang="zh">中文</button>
+  <button class="btn-lang" data-lang="en">EN</button>
+  <button class="btn-lang" data-lang="ja">日本語</button>
+</div>
+
+<!-- ===== LEVEL SELECT SCREEN ===== -->
+<div id="screen-level-select" class="screen">
+  <h1>🧪 <span data-i18n="title"></span></h1>
+  <p class="subtitle" data-i18n="subtitle"></p>
+
+  <hr class="divider">
+  <span class="section-title" data-i18n="fixedLevels"></span>
+  <div class="btn-group">
+    <button class="btn btn-easy"   data-level="0">Level 1 — <span data-i18n="easy"></span></button>
+    <button class="btn btn-easy"   data-level="1">Level 2 — <span data-i18n="easy"></span></button>
+    <button class="btn btn-medium" data-level="2">Level 3 — <span data-i18n="medium"></span></button>
+    <button class="btn btn-medium" data-level="3">Level 4 — <span data-i18n="medium"></span></button>
+    <button class="btn btn-hard"   data-level="4">Level 5 — <span data-i18n="hard"></span></button>
+  </div>
+
+  <hr class="divider">
+  <span class="section-title" data-i18n="randomGen"></span>
+  <div class="btn-group">
+    <button class="btn btn-random" data-random="easy:4"><span data-i18n="easy"></span>（4<span data-i18n="tubes"></span>）</button>
+    <button class="btn btn-random" data-random="easy:6"><span data-i18n="easy"></span>（6<span data-i18n="tubes"></span>）</button>
+    <button class="btn btn-random" data-random="medium:8"><span data-i18n="medium"></span>（8<span data-i18n="tubes"></span>）</button>
+    <button class="btn btn-random" data-random="medium:10"><span data-i18n="medium"></span>（10<span data-i18n="tubes"></span>）</button>
+    <button class="btn btn-random" data-random="hard:12"><span data-i18n="hard"></span>（12<span data-i18n="tubes"></span>）</button>
+    <button class="btn btn-random" data-random="hard:14"><span data-i18n="hard"></span>（14<span data-i18n="tubes"></span>）</button>
+    <button class="btn btn-random" data-random="hard:16"><span data-i18n="hard"></span>（16<span data-i18n="tubes"></span>）</button>
+  </div>
+</div>
+
+<!-- ===== GAME SCREEN ===== -->
+<div id="screen-game" class="screen">
+  <div id="score-area">
+    <div>
+      <div class="label" data-i18n="moves"></div>
+      <div class="value" id="moves-display">0</div>
+    </div>
+    <div>
+      <div class="label" data-i18n="target"></div>
+      <div class="value" id="par-display">—</div>
+    </div>
+    <div id="difficulty-badge-wrap"></div>
+  </div>
+  <div id="progress-wrap">
+    <div id="progress-header">
+      <span data-i18n="completedTubes"></span>
+      <span id="progress-text">0 / 0</span>
+    </div>
+    <div id="progress-bar-bg">
+      <div id="progress-bar-fill" style="width:0%"></div>
+    </div>
+  </div>
+  <div id="tube-container"></div>
+  <div id="deadlock-toast"></div>
+  <div id="game-buttons">
+    <button class="btn btn-secondary" id="btn-restart" data-i18n="retry"></button>
+    <button class="btn btn-secondary" id="btn-to-select" data-i18n="levelSelect"></button>
+  </div>
+</div>
+
+<!-- ===== CLEAR SCREEN ===== -->
+<div id="screen-clear" class="screen">
+  <h2>🎉 <span data-i18n="clearTitle"></span></h2>
+  <p class="clear-msg" data-i18n="moves"></p>
+  <div id="clear-score">—<span class="unit" data-i18n="movesUnit"></span></div>
+  <p id="clear-par-msg" style="font-size:1rem;color:#8899aa"></p>
+  <div class="btn-group" style="justify-content:center;margin-top:8px">
+    <button class="btn btn-primary"   id="btn-clear-retry"   data-i18n="retry"></button>
+    <button class="btn btn-secondary" id="btn-clear-select"  data-i18n="levelSelect"></button>
+  </div>
+</div>
+
+<script>
+// ============================================================
+//  I18N
+// ============================================================
+const I18N = {
+  zh: {
+    title: '试管拼图', subtitle: '整理液体，让每支试管只含一种颜色',
+    fixedLevels: '固定关卡', randomGen: '随机生成',
+    easy: '简单', medium: '中等', hard: '困难', colors: '色', tubes: '支',
+    moves: '移动次数', target: '目标', movesUnit: '步',
+    completedTubes: '已完成试管',
+    deadlocked: '⚠️ 无法继续移动，请重新尝试！',
+    retry: '再试一次', levelSelect: '关卡选择',
+    clearTitle: '通关！',
+    parExact: '🏆 最少步数通关！（目标 {par} 步）',
+    parClose: '✨ 差一点！比目标多了 {diff} 步（目标 {par} 步）',
+    parOver:  '目标是 {par} 步',
+    colors_: { red:'红', blue:'蓝', green:'绿', yellow:'黄', purple:'紫', orange:'橙', teal:'青', pink:'粉' }
+  },
+  en: {
+    title: 'Tube Puzzle', subtitle: 'Sort the liquids so each tube holds one color',
+    fixedLevels: 'Fixed Levels', randomGen: 'Random',
+    easy: 'Easy', medium: 'Medium', hard: 'Hard', colors: ' colors', tubes: ' tubes',
+    moves: 'Moves', target: 'Target', movesUnit: ' moves',
+    completedTubes: 'Completed tubes',
+    deadlocked: '⚠️ No moves left — try again!',
+    retry: 'Retry', levelSelect: 'Level Select',
+    clearTitle: 'Clear!',
+    parExact: '🏆 Perfect — solved in minimum moves! (target: {par})',
+    parClose: '✨ So close! {diff} move(s) over target ({par})',
+    parOver:  'Target was {par} move(s)',
+    colors_: { red:'Red', blue:'Blue', green:'Green', yellow:'Yellow', purple:'Purple', orange:'Orange', teal:'Teal', pink:'Pink' }
+  },
+  ja: {
+    title: '試管パズル', subtitle: '液体を整理して試管を同じ色に揃えよう',
+    fixedLevels: '固定関卡', randomGen: 'ランダム生成',
+    easy: '易しい', medium: '中等', hard: '困難', colors: '色', tubes: '本',
+    moves: '移動回数', target: '目標', movesUnit: '手',
+    completedTubes: '完成した試管',
+    deadlocked: '⚠️ これ以上動かせません。もう一度試してください！',
+    retry: 'もう一度', levelSelect: 'レベル選択',
+    clearTitle: 'クリア！',
+    parExact: '🏆 最少手数でクリア！（目標 {par} 手）',
+    parClose: '✨ 惜しい！目標まであと {diff} 手（目標 {par} 手）',
+    parOver:  '目標は {par} 手でした',
+    colors_: { red:'赤', blue:'青', green:'緑', yellow:'黄', purple:'紫', orange:'橙', teal:'青緑', pink:'桃' }
+  }
+};
+
+let currentLang = localStorage.getItem('lang') || 'ja';
+
+function t(key) { return I18N[currentLang][key] || key; }
+
+function applyI18n() {
+  // Update html lang attribute
+  document.getElementById('html-root').lang =
+    currentLang === 'zh' ? 'zh' : currentLang === 'en' ? 'en' : 'ja';
+  document.getElementById('page-title').textContent = t('title') + ' 🧪';
+
+  // Update all data-i18n elements
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    el.textContent = t(el.dataset.i18n);
+  });
+
+  // Update active lang button
+  document.querySelectorAll('.btn-lang').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.lang === currentLang);
+  });
+}
+
+function setLang(lang) {
+  currentLang = lang;
+  localStorage.setItem('lang', lang);
+  applyI18n();
+  // Re-render dynamic texts if game is active
+  if (GameState.tubes.length > 0) {
+    renderScore();
+    renderProgress();
+    updateParDisplay();
+  }
+}
+
+function updateParDisplay() {
+  const par = GameState.parMoves;
+  if (par !== null && par !== undefined) {
+    document.getElementById('par-display').textContent = par + t('movesUnit');
+  }
+}
+
+// ============================================================
+//  CONSTANTS
+// ============================================================
+// TUBE_SIZE is now per-level; GameState.tubeSize holds the current value.
+// This fallback is used only where GameState might not be initialized.
+const DEFAULT_TUBE_SIZE = 4;
+
+const COLORS = ['red','orange','yellow','green','teal','blue','purple','pink'];
+
+// COLOR_LABEL is now dynamic — resolved at render time via I18N[currentLang].colors_
+function getColorLabel(color) {
+  return (I18N[currentLang].colors_[color]) || color;
+}
+
+// ============================================================
+//  FIXED LEVELS
+//  tubes: array of tubes (each tube = array of colors, index 0 = bottom)
+//  difficulty: 'easy' | 'medium' | 'hard'
+// ============================================================
+const FIXED_LEVELS = [
+  // --- Level 1: easy, 3色, 5本 ---
+  {
+    difficulty: 'easy', tubeSize: 4,
+    tubes: [
+      ['red','blue','red','blue'],
+      ['green','red','green','blue'],
+      ['green','blue','red','green'],
+      [], []
+    ]
+  },
+  // --- Level 2: easy, 4色, 6本 ---
+  {
+    difficulty: 'easy', tubeSize: 4,
+    tubes: [
+      ['red','green','blue','yellow'],
+      ['yellow','blue','red','green'],
+      ['green','yellow','red','blue'],
+      ['blue','red','yellow','green'],
+      [], []
+    ],
+    labels: { 4: 'yellow' }
+  },
+  // --- Level 3: medium, 4色, 6本 ---
+  {
+    difficulty: 'medium', tubeSize: 4,
+    tubes: [
+      ['orange','purple','red','purple'],
+      ['red','orange','purple','red'],
+      ['purple','red','orange','orange'],
+      [], []
+    ],
+    labels: { 3: 'red', 4: 'orange' }
+  },
+  // --- Level 4: medium, 5色, 7本 ---
+  {
+    difficulty: 'medium', tubeSize: 4,
+    tubes: [
+      ['teal','blue','yellow','red'],
+      ['red','teal','blue','yellow'],
+      ['yellow','red','teal','blue'],
+      ['blue','yellow','red','teal'],
+      ['pink','pink','pink','pink'],
+      [], []
+    ],
+    labels: { 5: 'teal', 6: 'pink' }
+  },
+  // --- Level 5: hard, 8色, 10本 ---
+  {
+    difficulty: 'hard', tubeSize: 4,
+    tubes: [
+      ['pink','red','blue','green'],
+      ['green','pink','red','blue'],
+      ['blue','green','pink','red'],
+      ['red','blue','green','pink'],
+      ['orange','purple','teal','yellow'],
+      ['yellow','orange','purple','teal'],
+      ['teal','yellow','orange','purple'],
+      ['purple','teal','yellow','orange'],
+      [], []
+    ]
+  }
+];
+
+// ============================================================
+//  GAME STATE
+// ============================================================
+const GameState = {
+  tubes: [],      // tubes[i] = array of color strings (index 0 = bottom)
+  hidden: [],     // hidden[i][j] = true if cell j of tube i is hidden
+  labels: [],     // labels[i] = color string | null
+  moves: 0,
+  difficulty: 'easy',
+  tubeSize: DEFAULT_TUBE_SIZE,   // ← per-level tube capacity
+  currentLevelData: null,
+
+  reset(levelData) {
+    const ts = levelData.tubeSize || DEFAULT_TUBE_SIZE;
+
+    this.currentLevelData = levelData;
+    this.difficulty = levelData.difficulty;
+    this.tubeSize = ts;
+    this.moves = 0;
+    this.tubes = levelData.tubes.map(t => [...t]);
+
+    // hidden cells: easy=none, medium/hard=bottom 2 (max)
+    this.hidden = this.tubes.map(tube => {
+      const arr = new Array(ts).fill(false);
+      const hideCount = (this.difficulty === 'medium' || this.difficulty === 'hard')
+        ? Math.min(2, tube.length - 1) : 0;
+      for (let j = 0; j < hideCount; j++) arr[j] = true;
+      return arr;
+    });
+    // Build labels: null = no restriction
+    const labelMap = levelData.labels || {};
+    this.labels = this.tubes.map((_, i) => labelMap[i] || null);
+  }
+};
+
+// ============================================================
+//  LEVEL GENERATOR
+// ============================================================
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+// generateRandomLevel(totalColoredTubes, difficulty)
+// totalColoredTubes: how many filled tubes the puzzle will have (excl. empty tubes)
+// Each color gets 1~3 complete tubes (4 cells each), colors are drawn randomly
+// until totalColoredTubes is reached.
+function generateRandomLevel(totalColoredTubes, difficulty) {
+  const ts = DEFAULT_TUBE_SIZE;
+
+  // hideCount: bottom N cells are hidden per filled tube
+  // medium/hard=2, easy=0  (max 2 regardless of difficulty)
+  const hideCount = (difficulty === 'medium' || difficulty === 'hard') ? 2 : 0;
+
+  // Assign tube counts per color.
+  // IMPORTANT: each color must get at least 2 tubes so its ts cells
+  // are never all in one tube (which would be pre-completed).
+  const shuffledColors = shuffle([...COLORS]);
+  const tubeCounts = [];
+  let remaining = totalColoredTubes;
+  let ci = 0;
+  const pattern = [2, 3, 2, 3, 2, 2, 3, 2]; // minimum 2 per color
+  let pi = 0;
+  while (remaining > 0 && ci < shuffledColors.length) {
+    const cnt = Math.min(pattern[pi % pattern.length], remaining);
+    tubeCounts.push({ color: shuffledColors[ci], count: cnt });
+    remaining -= cnt;
+    ci++;
+    pi++;
+  }
+
+  // Build pool: for each color, ts * count cells
+  const pool = [];
+  for (const { color, count } of tubeCounts) {
+    for (let k = 0; k < ts * count; k++) pool.push(color);
+  }
+
+  // Check both rules on a candidate distribution:
+  // Rule 1: no tube is all the same color (pre-completed)
+  // Rule 2: for every filled tube, the cell at index hideCount-1 (topmost hidden)
+  //         must differ from the cell at index hideCount (bottom of visible zone).
+  //         This prevents hidden liquid from being poured out together with
+  //         the visible liquid above it.
+  function hasViolation(t) {
+    for (const tube of t) {
+      if (tube.length < ts) continue;
+      if (tube.every(c => c === tube[0])) return true;
+      if (hideCount > 0 && tube[hideCount - 1] === tube[hideCount]) return true;
+    }
+    return false;
+  }
+
+  // Retry shuffle+distribute until both rules pass (usually < 10 tries)
+  function distribute() {
+    shuffle(pool);
+    const t = [];
+    for (let i = 0; i < totalColoredTubes; i++) {
+      t.push(pool.slice(i * ts, (i + 1) * ts));
+    }
+    return t;
+  }
+
+  let tubes = distribute();
+  for (let attempt = 0; attempt < 500 && hasViolation(tubes); attempt++) {
+    tubes = distribute();
+  }
+
+  // Add empty tubes scaled to puzzle size to prevent deadlocks
+  // 4–6 filled → 2 empty, 7–10 → 3 empty, 11+ → 4 empty
+  const emptyCount = totalColoredTubes >= 11 ? 4 : totalColoredTubes >= 7 ? 3 : 2;
+  for (let e = 0; e < emptyCount; e++) tubes.push([]);
+
+  return { difficulty, tubeSize: ts, tubes };
+}
+
+// ============================================================
+//  GAME LOGIC
+// ============================================================
+function getTopColor(tube) {
+  if (tube.length === 0) return null;
+  return tube[tube.length - 1];
+}
+
+function getTopCount(tube) {
+  if (tube.length === 0) return 0;
+  const topColor = getTopColor(tube);
+  let count = 0;
+  for (let i = tube.length - 1; i >= 0; i--) {
+    if (tube[i] === topColor) count++;
+    else break;
+  }
+  return count;
+}
+
+function getFreeSpace(tube) {
+  return GameState.tubeSize - tube.length;
+}
+
+function isDeadlocked() {
+  const n = GameState.tubes.length;
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++)
+      if (canPour(i, j)) return false;
+  return true;
+}
+
+let _deadlockToastTimer = null;
+function showDeadlockToast() {
+  const el = document.getElementById('deadlock-toast');
+  el.textContent = t('deadlocked');
+  el.classList.add('show');
+  if (_deadlockToastTimer) clearTimeout(_deadlockToastTimer);
+  _deadlockToastTimer = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+function isTubeComplete(tube, hiddenRow) {
+  // A tube is only complete if it has no hidden cells AND is mono-color full
+  if (tube.length === 0) return true;
+  if (tube.length !== GameState.tubeSize) return false;
+  if (hiddenRow && hiddenRow.some(h => h)) return false;
+  return tube.every(c => c === tube[0]);
+}
+
+function canPour(fromIdx, toIdx) {
+  if (fromIdx === toIdx) return false;
+  const from = GameState.tubes[fromIdx];
+  const to   = GameState.tubes[toIdx];
+  if (from.length === 0) return false;
+  if (getFreeSpace(to) === 0) return false;
+
+  const toLabel  = GameState.labels[toIdx];
+  const fromTop  = getTopColor(from);
+
+  // Label check: labeled tube only accepts its designated color
+  if (toLabel !== null && fromTop !== toLabel) return false;
+
+  // Empty destination: allow only if source is not already complete
+  if (to.length === 0) {
+    return !isTubeComplete(from, GameState.hidden[fromIdx]);
+  }
+  // Colors must match
+  return fromTop === getTopColor(to);
+}
+
+function pour(fromIdx, toIdx) {
+  const from   = GameState.tubes[fromIdx];
+  const to     = GameState.tubes[toIdx];
+  const hidden = GameState.hidden[fromIdx];
+  const moveCount = Math.min(getTopCount(from), getFreeSpace(to));
+
+  for (let i = 0; i < moveCount; i++) {
+    to.push(from.pop());
+    // After each single cell is removed, reveal the new topmost hidden cell
+    // The new top of the source tube is at index from.length - 1
+    const topIdx = from.length - 1;
+    if (topIdx >= 0 && hidden[topIdx]) {
+      hidden[topIdx] = false;
+    }
+  }
+  GameState.moves++;
+}
+
+function isComplete() {
+  return GameState.tubes.every((tube, i) => isTubeComplete(tube, GameState.hidden[i]));
+}
+
+// ============================================================
+//  BFS — MINIMUM MOVES SOLVER
+// ============================================================
+function encodeTubes(tubes) {
+  const sorted = tubes.map(t => t.join(',')).sort();
+  return sorted.join('|');
+}
+
+function bfsSolveMinMoves(initialTubes, labelMap, tubeSize) {
+  // Skip BFS when too many tubes — state space explodes
+  if (initialTubes.length > 10) return null;
+
+  // labelMap: array of color|null per tube index (same as GameState.labels)
+  const labels = labelMap || initialTubes.map(() => null);
+  const ts = tubeSize || DEFAULT_TUBE_SIZE;
+
+  function tubesDone(tubes) {
+    return tubes.every(t => {
+      if (t.length === 0) return true;
+      if (t.length !== ts) return false;
+      return t.every(c => c === t[0]);
+    });
+  }
+  if (tubesDone(initialTubes)) return 0;
+
+  const queue = [{ tubes: initialTubes.map(t => [...t]), moves: 0 }];
+  const visited = new Set([encodeTubes(initialTubes)]);
+  const MAX_STATES = 80000;
+  let statesVisited = 0;
+
+  while (queue.length > 0) {
+    const { tubes, moves } = queue.shift();
+    if (++statesVisited > MAX_STATES) return null;
+
+    const n = tubes.length;
+    for (let fi = 0; fi < n; fi++) {
+      if (tubes[fi].length === 0) continue;
+      const fromTop = tubes[fi][tubes[fi].length - 1];
+      let topCount = 0;
+      for (let k = tubes[fi].length - 1; k >= 0; k--) {
+        if (tubes[fi][k] === fromTop) topCount++; else break;
+      }
+      for (let ti = 0; ti < n; ti++) {
+        if (fi === ti) continue;
+        const toFree = ts - tubes[ti].length;
+        if (toFree === 0) continue;
+        // Label constraint
+        if (labels[ti] !== null && fromTop !== labels[ti]) continue;
+        const toTop = tubes[ti].length > 0 ? tubes[ti][tubes[ti].length - 1] : null;
+        if (toTop !== null && toTop !== fromTop) continue;
+        if (toTop === null) {
+          const srcDone = tubes[fi].length === ts && tubes[fi].every(c => c === fromTop);
+          if (srcDone) continue;
+        }
+        const cnt = Math.min(topCount, toFree);
+        const next = tubes.map(t => [...t]);
+        for (let k = 0; k < cnt; k++) next[ti].push(next[fi].pop());
+        const key = encodeTubes(next);
+        if (visited.has(key)) continue;
+        visited.add(key);
+        if (tubesDone(next)) return moves + 1;
+        queue.push({ tubes: next, moves: moves + 1 });
+      }
+    }
+  }
+  return null;
+}
+
+// ============================================================
+//  RENDERER
+// ============================================================
+let selectedTubeIndex = -1;
+
+function render() {
+  renderTubes();
+  renderScore();
+  renderProgress();
+}
+
+// CSS color values for label badges (must match .cell color definitions)
+const COLOR_HEX = {
+  red:'#e74c3c', orange:'#e67e22', yellow:'#f1c40f', green:'#2ecc71',
+  teal:'#1abc9c', blue:'#3498db', purple:'#9b59b6', pink:'#fd79a8'
+};
+
+// Track which tubes were already complete last render, to avoid re-animating the cap
+const _prevComplete = new Set();
+
+function makeTubeCap(color) {
+  // Cute SVG cap: rounded rectangle body + small nub on top, colored to match the liquid
+  const hex = COLOR_HEX[color] || '#888';
+  const cap = document.createElement('div');
+  cap.className = 'tube-cap';
+  cap.innerHTML = `<svg viewBox="0 0 52 20" xmlns="http://www.w3.org/2000/svg" width="52" height="20">
+    <!-- nub -->
+    <rect x="18" y="0" width="16" height="6" rx="3" fill="${hex}" opacity="0.9"/>
+    <!-- body -->
+    <rect x="2" y="5" width="48" height="14" rx="5" fill="${hex}"/>
+    <!-- shine -->
+    <rect x="6" y="8" width="18" height="3" rx="1.5" fill="white" opacity="0.25"/>
+    <!-- smiley face -->
+    <circle cx="19" cy="13" r="2" fill="white" opacity="0.7"/>
+    <circle cx="33" cy="13" r="2" fill="white" opacity="0.7"/>
+    <path d="M22 16.5 Q26 19.5 30 16.5" stroke="white" stroke-width="1.5" fill="none" stroke-linecap="round" opacity="0.7"/>
+  </svg>`;
+  return cap;
+}
+
+function renderTubes() {
+  const container = document.getElementById('tube-container');
+  container.innerHTML = '';
+
+  GameState.tubes.forEach((tube, ti) => {
+    const complete = isTubeComplete(tube, GameState.hidden[ti]);
+    const tubeEl = document.createElement('div');
+    tubeEl.className = 'tube';
+    if (ti === selectedTubeIndex) tubeEl.classList.add('selected');
+    if (complete) tubeEl.classList.add('complete');
+    tubeEl.dataset.index = ti;
+
+    // Label badge
+    const label = GameState.labels[ti];
+    if (label) {
+      tubeEl.classList.add('labeled');
+      tubeEl.style.borderColor = COLOR_HEX[label] || '#aaa';
+      const badgeEl = document.createElement('div');
+      badgeEl.className = 'tube-label';
+      badgeEl.style.background = COLOR_HEX[label] || '#aaa';
+      badgeEl.textContent = getColorLabel(label);
+      tubeEl.appendChild(badgeEl);
+    }
+
+    // Tube cap — shown when complete, animation only on first completion
+    if (complete && tube.length > 0) {
+      const color = tube[0]; // all same color
+      const capEl = makeTubeCap(color);
+      // Only animate if this tube wasn't complete in the previous render
+      if (_prevComplete.has(ti)) {
+        capEl.style.animation = 'none';
+      }
+      tubeEl.appendChild(capEl);
+    }
+
+    // Render cells bottom-to-top; flex-direction:column-reverse shows index 0 at bottom
+    for (let ci = 0; ci < GameState.tubeSize; ci++) {
+      const cellEl = document.createElement('div');
+      cellEl.className = 'cell';
+
+      if (ci >= tube.length) {
+        cellEl.classList.add('empty');
+      } else if (GameState.hidden[ti][ci]) {
+        cellEl.classList.add('hidden-cell');
+        cellEl.textContent = '?';
+      } else {
+        cellEl.classList.add(tube[ci]);
+      }
+      tubeEl.appendChild(cellEl);
+    }
+
+    tubeEl.addEventListener('click', () => onTubeClick(ti));
+    container.appendChild(tubeEl);
+  });
+
+  // Update completion tracking for next render
+  _prevComplete.clear();
+  GameState.tubes.forEach((tube, ti) => {
+    if (isTubeComplete(tube, GameState.hidden[ti])) _prevComplete.add(ti);
+  });
+}
+
+function renderProgress() {
+  // Goal = tubes that have content OR have a label (labeled empties are targets too)
+  const goalTubes = GameState.tubes.filter((t, i) =>
+    t.length > 0 || GameState.labels[i] !== null
+  ).length;
+  const doneTubes = GameState.tubes.filter((t, i) =>
+    isTubeComplete(t, GameState.hidden[i]) && t.length > 0
+  ).length;
+
+  document.getElementById('progress-text').textContent = `${doneTubes} / ${goalTubes}`;
+  const pct = goalTubes > 0 ? (doneTubes / goalTubes) * 100 : 0;
+  document.getElementById('progress-bar-fill').style.width = `${pct}%`;
+}
+
+function renderScore() {
+  document.getElementById('moves-display').textContent = GameState.moves;
+  // Difficulty badge (label from i18n)
+  const wrap = document.getElementById('difficulty-badge-wrap');
+  const cls  = { easy:'badge-easy', medium:'badge-medium', hard:'badge-hard' };
+  wrap.innerHTML = `<span class="difficulty-badge ${cls[GameState.difficulty]}">${t(GameState.difficulty)}</span>`;
+}
+
+// ============================================================
+//  INTERACTION
+// ============================================================
+function onTubeClick(idx) {
+  if (selectedTubeIndex === -1) {
+    // Select tube (only if not empty)
+    if (GameState.tubes[idx].length === 0) return;
+    selectedTubeIndex = idx;
+    render();
+  } else if (selectedTubeIndex === idx) {
+    // Deselect
+    selectedTubeIndex = -1;
+    render();
+  } else {
+    // Attempt pour
+    if (canPour(selectedTubeIndex, idx)) {
+      pour(selectedTubeIndex, idx);
+      selectedTubeIndex = -1;
+      render();
+      if (isComplete()) {
+        setTimeout(() => showClearScreen(), 300);
+      } else if (isDeadlocked()) {
+        setTimeout(() => showDeadlockToast(), 200);
+      }
+    } else {
+      // Switch selection to new tube if it has liquid
+      if (GameState.tubes[idx].length > 0) {
+        selectedTubeIndex = idx;
+      } else {
+        selectedTubeIndex = -1;
+      }
+      render();
+    }
+  }
+}
+
+// ============================================================
+//  SCREEN MANAGEMENT
+// ============================================================
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+}
+
+function startLevel(levelData) {
+  GameState.reset(levelData);
+  GameState.parMoves = null;
+  selectedTubeIndex = -1;
+  _prevComplete.clear(); // reset cap-animation tracking
+  render();
+  showScreen('game');
+
+  // Run BFS on initial tubes — pass label constraints so solver respects them
+  // BFS is skipped for tubeSize > 4 (state space too large)
+  setTimeout(() => {
+    const par = bfsSolveMinMoves(
+      GameState.tubes.map(t => [...t]),
+      [...GameState.labels],
+      GameState.tubeSize
+    );
+    GameState.parMoves = par;
+    document.getElementById('par-display').textContent = par !== null ? par + t('movesUnit') : '—';
+  }, 0);
+}
+
+function showClearScreen() {
+  const moves = GameState.moves;
+  const par   = GameState.parMoves;
+  document.getElementById('clear-score').innerHTML =
+    `${moves}<span class="unit">${t('movesUnit')}</span>`;
+
+  let parMsg = '';
+  if (par !== null) {
+    const fmt = s => s.replace('{par}', par + t('movesUnit')).replace('{diff}', moves - par);
+    if (moves === par)         parMsg = fmt(t('parExact'));
+    else if (moves <= par + 2) parMsg = fmt(t('parClose'));
+    else                       parMsg = fmt(t('parOver'));
+  }
+  document.getElementById('clear-par-msg').textContent = parMsg;
+  showScreen('clear');
+}
+
+// ============================================================
+//  BUTTON HANDLERS
+// ============================================================
+// Fixed level buttons
+document.querySelectorAll('[data-level]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const idx = parseInt(btn.dataset.level);
+    startLevel(FIXED_LEVELS[idx]);
+  });
+});
+
+// Random level buttons
+// data-random format: "difficulty:totalColoredTubes"  e.g. "easy:6"
+document.querySelectorAll('[data-random]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const parts = btn.dataset.random.split(':');
+    const diff  = parts[0];
+    const total = parseInt(parts[1]);
+    startLevel(generateRandomLevel(total, diff));
+  });
+});
+
+// In-game buttons
+document.getElementById('btn-restart').addEventListener('click', () => {
+  startLevel(GameState.currentLevelData);
+});
+document.getElementById('btn-to-select').addEventListener('click', () => {
+  showScreen('level-select');
+});
+
+// Clear screen buttons
+document.getElementById('btn-clear-retry').addEventListener('click', () => {
+  startLevel(GameState.currentLevelData);
+});
+document.getElementById('btn-clear-select').addEventListener('click', () => {
+  showScreen('level-select');
+});
+
+// ============================================================
+//  LANG SWITCHER HANDLER
+// ============================================================
+document.querySelectorAll('.btn-lang').forEach(btn => {
+  btn.addEventListener('click', () => setLang(btn.dataset.lang));
+});
+
+// ============================================================
+//  INIT
+// ============================================================
+applyI18n();
+showScreen('level-select');
+</script>
+</body>
+</html>
